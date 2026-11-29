@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, Zap, Coffee } from 'lucide-react';
+import { ArrowDown, Coffee } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCafeStatus } from '../context/CafeStatusContext';
 import cafeInteriorImage from '../assets/images/cafe_interior_seating_1788540473948.jpg';
@@ -121,26 +121,6 @@ export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable }) =>
                   referrerPolicy="no-referrer"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0A0B0E] via-transparent to-transparent opacity-80" />
-
-                {/* Overlaid highlight caption */}
-                <div className="absolute bottom-5 left-5 right-5 p-4 rounded-2xl backdrop-blur-md bg-[#0A0B0E]/85 border border-white/10">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[10px] text-[#C29B6B] font-semibold tracking-widest uppercase">
-                        Atmosphere &amp; Tone
-                      </p>
-                      <h2 className="text-base sm:text-lg font-light tracking-wide text-[#E5E7EB]">
-                        Warm tones &amp; fresh roast aroma
-                      </h2>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[10px] uppercase tracking-wider text-zinc-500">
-                        Open until
-                      </span>
-                      <p className="text-sm font-mono text-[#C29B6B]">11:00 PM</p>
-                    </div>
-                  </div>
-                </div>
               </div>
 
               {/* Floating review card */}
@@ -160,23 +140,6 @@ export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable }) =>
                 <p className="text-[11px] text-zinc-400 leading-tight">
                   &quot;A truly contemplative cafe. The Spanish Cortado &amp; Tiramisu are extraordinary.&quot;
                 </p>
-              </motion.div>
-
-              {/* Floating Quick Order Pill */}
-              <motion.div
-                animate={{ y: [0, 5, 0] }}
-                transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }}
-                className="absolute -bottom-4 -right-4 sm:-right-6 p-3.5 rounded-2xl bg-[#0E1015]/95 backdrop-blur-md border border-[#C29B6B]/30 shadow-xl flex items-center gap-3"
-              >
-                <div className="w-8 h-8 rounded-xl bg-[#C29B6B] text-black flex items-center justify-center font-bold">
-                  <Zap className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-[9px] text-zinc-500 uppercase font-bold tracking-widest">
-                    Digital Service
-                  </div>
-                  <div className="text-xs font-medium text-[#E5E7EB]">Instant UPI / Card Bill</div>
-                </div>
               </motion.div>
             </div>
           </motion.div>

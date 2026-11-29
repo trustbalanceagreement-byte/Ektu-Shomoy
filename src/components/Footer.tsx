@@ -1,5 +1,5 @@
 import React from 'react';
-import { Coffee, Clock, MapPin, ExternalLink, Heart, ArrowUp } from 'lucide-react';
+import { Coffee, Clock, Heart, ArrowUp } from 'lucide-react';
 import { CAFE_INFO } from '../data/menuData';
 import { NavTab } from './BottomNav';
 
@@ -10,9 +10,7 @@ interface FooterProps {
   ordersCount?: number;
 }
 
-export const Footer: React.FC<FooterProps> = ({
-  onSelectTab,
-}) => {
+export const Footer: React.FC<FooterProps> = () => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -20,7 +18,7 @@ export const Footer: React.FC<FooterProps> = ({
   return (
     <footer className="bg-[#07080A] border-t border-white/5 text-zinc-400 text-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12 sm:py-16">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pb-12 border-b border-white/5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-12 border-b border-white/5">
           {/* Col 1: Brand & Tagline */}
           <div className="space-y-3.5">
             <div className="flex items-center gap-2.5">
@@ -52,29 +50,17 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
           </div>
 
-          {/* Col 3: Location Link & Contact */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-medium uppercase tracking-widest text-[#E5E7EB] flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#C29B6B]" />
-              <span>Cafe Location</span>
-            </h4>
-            <div className="space-y-2 text-zinc-400 font-light">
-              <p className="leading-snug">{CAFE_INFO.address}</p>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => onSelectTab && onSelectTab('contact')}
-                  className="text-[#C29B6B] hover:underline font-medium text-[11px] uppercase tracking-wider cursor-pointer"
-                >
-                  View Contact & Map
-                </button>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-zinc-500">
-          <p>© {new Date().getFullYear()} {CAFE_INFO.name}. All rights reserved.</p>
+          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left">
+            <p>© {new Date().getFullYear()} {CAFE_INFO.name}. All rights reserved.</p>
+            <span className="hidden sm:inline text-zinc-700" aria-hidden="true">·</span>
+            <p className="text-zinc-400 font-medium">
+              Build By <span className="text-[#C29B6B]">Tech Base Axis</span>
+            </p>
+          </div>
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
               Crafted with <Heart className="w-3 h-3 text-[#C29B6B] fill-current" /> for coffee lovers
