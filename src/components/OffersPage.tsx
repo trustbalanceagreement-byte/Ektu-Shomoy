@@ -27,8 +27,9 @@ interface OffersPageProps {
 // Dedicated Video Player Banner for offers supporting direct streaming, YouTube, Vimeo, and chunked cloud videos
 const OffersVideoBanner: React.FC<{ offer: CafeOffer }> = ({ offer }) => {
   const [videoSrc, setVideoSrc] = useState<string>(() => {
-    if (offer.mediaUrl && !offer.mediaUrl.startsWith('firestore-chunks://')) {
-      return offer.mediaUrl;
+    const trimmed = offer.mediaUrl?.trim() || '';
+    if (trimmed && !trimmed.startsWith('firestore-chunks://')) {
+      return trimmed;
     }
     return '';
   });
@@ -108,6 +109,7 @@ const OffersVideoBanner: React.FC<{ offer: CafeOffer }> = ({ offer }) => {
 function getEmbedVideoUrl(url?: string): string | null {
   if (!url) return null;
   const trimmed = url.trim();
+  if (!trimmed) return null;
 
   // YouTube standard watch
   const ytMatch = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
@@ -227,18 +229,19 @@ export const OffersPage: React.FC<OffersPageProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {activeOffers.map((offer) => {
               const isCopied = offer.code && copiedCode === offer.code;
+              const mediaUrl = offer.mediaUrl?.trim() || '';
               const isYouTubeOrVimeo =
-                offer.mediaUrl &&
-                (offer.mediaUrl.includes('youtube.com') ||
-                  offer.mediaUrl.includes('youtu.be') ||
-                  offer.mediaUrl.includes('vimeo.com'));
+                Boolean(mediaUrl) &&
+                (mediaUrl.includes('youtube.com') ||
+                  mediaUrl.includes('youtu.be') ||
+                  mediaUrl.includes('vimeo.com'));
               const embedUrl =
                 offer.mediaType === 'video' && isYouTubeOrVimeo
-                  ? getEmbedVideoUrl(offer.mediaUrl)
+                  ? getEmbedVideoUrl(mediaUrl)
                   : null;
               const isDirectVideo =
                 offer.mediaType === 'video' &&
-                offer.mediaUrl &&
+                Boolean(mediaUrl) &&
                 !isYouTubeOrVimeo;
 
               return (
@@ -247,11 +250,11 @@ export const OffersPage: React.FC<OffersPageProps> = ({
                   className="rounded-2xl bg-[#0E1015] border border-white/10 hover:border-[#C29B6B]/50 transition-all overflow-hidden flex flex-col justify-between group shadow-xl"
                 >
                   {/* Media Banner if provided */}
-                  {offer.mediaType === 'video' && offer.mediaUrl && (
+                  {offer.mediaType === 'video' && mediaUrl && (
                     <div className="relative aspect-video w-full bg-black overflow-hidden border-b border-white/10">
                       {isDirectVideo ? (
                         <video
-                          src={offer.mediaUrl}
+                          src={mediaUrl}
                           controls
                           playsInline
                           preload="metadata"
@@ -268,7 +271,7 @@ export const OffersPage: React.FC<OffersPageProps> = ({
                         />
                       ) : (
                         <a
-                          href={offer.mediaUrl}
+                          href={mediaUrl}
                           target="_blank"
                           rel="noreferrer"
                           className="w-full h-full flex flex-col items-center justify-center gap-2 text-zinc-400 hover:text-[#C29B6B] transition-colors"
@@ -280,13 +283,14 @@ export const OffersPage: React.FC<OffersPageProps> = ({
                     </div>
                   )}
 
-                  {offer.mediaType === 'image' && offer.mediaUrl && (
+                  {offer.mediaType === 'image' && mediaUrl && (
                     <div className="relative aspect-[16/9] w-full bg-zinc-950 overflow-hidden border-b border-white/10">
                       <img
-                        src={offer.mediaUrl}
+                        src={mediaUrl}
                         alt={offer.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
+                        referrerPolicy="no-referrer"
                       />
                     </div>
                   )}

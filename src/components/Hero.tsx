@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowDown, Zap, Coffee } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useCafeStatus } from '../context/CafeStatusContext';
 import cafeInteriorImage from '../assets/images/cafe_interior_seating_1788540473948.jpg';
 
@@ -9,7 +10,7 @@ interface HeroProps {
   onGoToContact?: () => void;
 }
 
-export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable, onGoToContact }) => {
+export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable }) => {
   const { isOpen } = useCafeStatus();
 
   return (
@@ -22,8 +23,15 @@ export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable, onGo
           {/* Left Column: Story & Direct CTAs */}
           <div className="lg:col-span-7 space-y-4 sm:space-y-6 text-left">
             {/* Status chip */}
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-zinc-900/60 border border-white/10 text-[10px] sm:text-xs font-medium text-[#C29B6B] tracking-wide">
-              <span className="uppercase tracking-wider sm:tracking-widest text-[9px] sm:text-[10px] font-semibold text-zinc-300">CAFE IS</span>
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-zinc-900/60 border border-white/10 text-[10px] sm:text-xs font-medium text-[#C29B6B] tracking-wide"
+            >
+              <span className="uppercase tracking-wider sm:tracking-widest text-[9px] sm:text-[10px] font-semibold text-zinc-300">
+                CAFE IS
+              </span>
               <span className="text-zinc-600">•</span>
               <span
                 className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] uppercase tracking-wider border transition-colors duration-300 ${
@@ -32,13 +40,22 @@ export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable, onGo
                     : 'bg-zinc-800 text-zinc-400 border-zinc-700'
                 }`}
               >
-                <span className={`w-1.5 h-1.5 rounded-full ${isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`} />
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'
+                  }`}
+                />
                 {isOpen ? 'Open Now' : 'Closed'}
               </span>
-            </div>
+            </motion.div>
 
             {/* Interior Seating Hero Image with Transparent CTA Buttons */}
-            <div className="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden border border-white/10 shadow-2xl group">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+              className="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden border border-white/10 shadow-2xl group"
+            >
               <img
                 src={cafeInteriorImage}
                 alt="Ektu Shomoy Cafe Interior Seating"
@@ -46,42 +63,54 @@ export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable, onGo
                 referrerPolicy="no-referrer"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#0A0B0E]/85 via-[#0A0B0E]/20 to-transparent" />
-              
+
               {/* Transparent Buttons placed directly on the image */}
               <div className="absolute bottom-3 sm:bottom-4 left-3 right-3 sm:left-4 sm:right-4 flex items-center justify-start gap-2.5 sm:gap-3 z-10">
-                <button
+                <motion.button
                   id="hero-order-now-btn"
+                  whileTap={{ scale: 0.95 }}
                   onClick={onExploreMenu}
-                  className="px-4 py-2.5 sm:px-5 sm:py-3 rounded-xl bg-transparent hover:bg-white/15 text-white font-medium uppercase tracking-wider text-[11px] sm:text-xs flex items-center gap-2 border border-white/60 hover:border-white transition-all transform active:scale-95 shadow-md backdrop-blur-xs cursor-pointer"
+                  className="px-4 py-2.5 sm:px-5 sm:py-3 rounded-xl bg-transparent hover:bg-white/15 text-white font-medium uppercase tracking-wider text-[11px] sm:text-xs flex items-center gap-2 border border-white/60 hover:border-white transition-colors shadow-md backdrop-blur-xs cursor-pointer"
                 >
                   <Coffee className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
                   <span>Order Menu</span>
                   <ArrowDown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
                   onClick={onOpenBookTable}
-                  className="px-4 py-2.5 sm:px-5 sm:py-3 rounded-xl bg-transparent hover:bg-white/15 text-white font-medium uppercase tracking-wider text-[11px] sm:text-xs flex items-center gap-1.5 sm:gap-2 border border-white/60 hover:border-white transition-all transform active:scale-95 shadow-md backdrop-blur-xs cursor-pointer"
+                  className="px-4 py-2.5 sm:px-5 sm:py-3 rounded-xl bg-transparent hover:bg-white/15 text-white font-medium uppercase tracking-wider text-[11px] sm:text-xs flex items-center gap-1.5 sm:gap-2 border border-white/60 hover:border-white transition-colors shadow-md backdrop-blur-xs cursor-pointer"
                 >
                   <span>Reserve Table</span>
-                </button>
+                </motion.button>
               </div>
-            </div>
+            </motion.div>
 
             {/* Main Headline */}
-            <div className="space-y-2 sm:space-y-3">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+              className="space-y-2 sm:space-y-3"
+            >
               <h1 className="text-2xl sm:text-4xl lg:text-5xl font-light tracking-tight text-[#E5E7EB] leading-[1.2]">
                 Pause. Sip. Savor. <br />
                 <span className="italic font-normal text-[#C29B6B]">Ektu Shomoy</span> Cafe.
               </h1>
               <p className="text-xs sm:text-sm text-zinc-400 max-w-xl font-light leading-relaxed">
-                Translated as <em>"A Little Time"</em>, our cafe is conceived as an architectural pause in your day. Experience micro-lot specialty roasts, artisan sourdough bites, and quiet conversations in an elevated sanctuary.
+                Translated as <em>&quot;A Little Time&quot;</em>, our cafe is conceived as an architectural pause in your day. Experience micro-lot specialty roasts, artisan sourdough bites, and quiet conversations in an elevated sanctuary.
               </p>
-            </div>
+            </motion.div>
           </div>
 
           {/* Right Column: Visual Showcase (Desktop) */}
-          <div className="hidden lg:block lg:col-span-5 relative">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="hidden lg:block lg:col-span-5 relative"
+          >
             <div className="relative mx-auto max-w-md lg:max-w-none">
               {/* Main Image Frame */}
               <div className="relative rounded-3xl overflow-hidden border border-white/10 shadow-2xl bg-[#0E1015] aspect-[4/5] sm:aspect-[4/4.5]">
@@ -98,14 +127,16 @@ export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable, onGo
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-[10px] text-[#C29B6B] font-semibold tracking-widest uppercase">
-                        Atmosphere & Tone
+                        Atmosphere &amp; Tone
                       </p>
                       <h2 className="text-base sm:text-lg font-light tracking-wide text-[#E5E7EB]">
-                        Warm tones & fresh roast aroma
+                        Warm tones &amp; fresh roast aroma
                       </h2>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] uppercase tracking-wider text-zinc-500">Open until</span>
+                      <span className="text-[10px] uppercase tracking-wider text-zinc-500">
+                        Open until
+                      </span>
                       <p className="text-sm font-mono text-[#C29B6B]">11:00 PM</p>
                     </div>
                   </div>
@@ -113,7 +144,11 @@ export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable, onGo
               </div>
 
               {/* Floating review card */}
-              <div className="absolute -top-4 -left-4 sm:-left-6 p-3.5 rounded-2xl bg-[#0E1015]/95 backdrop-blur-md border border-white/10 shadow-xl max-w-[210px] hidden sm:block">
+              <motion.div
+                animate={{ y: [0, -5, 0] }}
+                transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute -top-4 -left-4 sm:-left-6 p-3.5 rounded-2xl bg-[#0E1015]/95 backdrop-blur-md border border-white/10 shadow-xl max-w-[210px] hidden sm:block"
+              >
                 <div className="flex items-center gap-1 text-[#C29B6B] text-xs mb-1">
                   <span>★</span>
                   <span>★</span>
@@ -123,22 +158,28 @@ export const Hero: React.FC<HeroProps> = ({ onExploreMenu, onOpenBookTable, onGo
                   <span className="text-white font-mono font-bold ml-1">4.9</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 leading-tight">
-                  "A truly contemplative cafe. The Spanish Cortado & Tiramisu are extraordinary."
+                  &quot;A truly contemplative cafe. The Spanish Cortado &amp; Tiramisu are extraordinary.&quot;
                 </p>
-              </div>
+              </motion.div>
 
               {/* Floating Quick Order Pill */}
-              <div className="absolute -bottom-4 -right-4 sm:-right-6 p-3.5 rounded-2xl bg-[#0E1015]/95 backdrop-blur-md border border-[#C29B6B]/30 shadow-xl flex items-center gap-3">
+              <motion.div
+                animate={{ y: [0, 5, 0] }}
+                transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }}
+                className="absolute -bottom-4 -right-4 sm:-right-6 p-3.5 rounded-2xl bg-[#0E1015]/95 backdrop-blur-md border border-[#C29B6B]/30 shadow-xl flex items-center gap-3"
+              >
                 <div className="w-8 h-8 rounded-xl bg-[#C29B6B] text-black flex items-center justify-center font-bold">
                   <Zap className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-[9px] text-zinc-500 uppercase font-bold tracking-widest">Digital Service</div>
+                  <div className="text-[9px] text-zinc-500 uppercase font-bold tracking-widest">
+                    Digital Service
+                  </div>
                   <div className="text-xs font-medium text-[#E5E7EB]">Instant UPI / Card Bill</div>
                 </div>
-              </div>
+              </motion.div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

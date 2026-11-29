@@ -1,5 +1,14 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { Search, Plus, Clock, Flame, SlidersHorizontal, UtensilsCrossed } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import {
+  Search,
+  Plus,
+  Check,
+  Clock,
+  Flame,
+  SlidersHorizontal,
+  UtensilsCrossed,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { MenuItem, DietaryPreference } from '../types';
 import { MENU_ITEMS, MENU_CATEGORIES } from '../data/menuData';
 import { subscribeToMenuItems, fetchAllMenuItems } from '../firebase';
@@ -7,16 +16,24 @@ import { formatPrice } from '../utils/cafeHelpers';
 
 interface MenuSectionProps {
   onSelectItem: (item: MenuItem) => void;
-  onQuickAdd: (item: MenuItem) => void;
+  onQuickAdd: (item: MenuItem, sourcePos?: { x: number; y: number }) => void;
+  cartItemQuantities?: Record<string, number>;
 }
 
-export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickAdd }) => {
+export const MenuSection: React.FC<MenuSectionProps> = ({
+  onSelectItem,
+  onQuickAdd,
+  cartItemQuantities = {},
+}) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All Items');
   const [dietaryFilter, setDietaryFilter] = useState<DietaryPreference>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [onlySpecials, setOnlySpecials] = useState(false);
   const [remoteMenuItems, setRemoteMenuItems] = useState<MenuItem[]>([]);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [recentlyAddedIds, setRecentlyAddedIds] = useState<Record<string, boolean>>({});
+  const addTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const cardImageRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
     fetchAllMenuItems()
@@ -26,7 +43,10 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
     const unsub = subscribeToMenuItems((items) => {
       setRemoteMenuItems(items || []);
     });
-    return () => unsub();
+    return () => {
+      unsub();
+      Object.values(addTimersRef.current).forEach(clearTimeout);
+    };
   }, []);
 
   // Merge built-in menu with Firestore overrides & custom items
@@ -63,19 +83,15 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
   // Filtered menu list
   const filteredItems = useMemo(() => {
     return allMenuItems.filter((item) => {
-      // Category filter
       if (selectedCategory !== 'All Items' && item.category !== selectedCategory) {
         return false;
       }
 
-      // Dietary filter
       if (dietaryFilter === 'veg' && !item.isVeg) return false;
       if (dietaryFilter === 'non-veg' && item.isVeg) return false;
 
-      // Chef specials filter
       if (onlySpecials && !item.isChefSpecial) return false;
 
-      // Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesName = item.name.toLowerCase().includes(query);
@@ -88,10 +104,57 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
     });
   }, [allMenuItems, selectedCategory, dietaryFilter, onlySpecials, searchQuery]);
 
+  const handleQuickAddClick = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    item: MenuItem
+  ) => {
+    e.stopPropagation();
+
+    if (item.customizations || item.availableSizes) {
+      onSelectItem(item);
+      return;
+    }
+
+    // Determine launch coordinates (prefer visible card image center, else button center)
+    const imgEl = cardImageRefs.current[item.id];
+    const btnRect = e.currentTarget.getBoundingClientRect();
+    let sourcePos = {
+      x: btnRect.left + btnRect.width / 2,
+      y: btnRect.top + btnRect.height / 2,
+    };
+
+    if (imgEl) {
+      const imgRect = imgEl.getBoundingClientRect();
+      if (imgRect.bottom > 40 && imgRect.top < window.innerHeight - 60) {
+        sourcePos = {
+          x: imgRect.left + imgRect.width / 2,
+          y: imgRect.top + imgRect.height / 2,
+        };
+      }
+    }
+
+    onQuickAdd(item, sourcePos);
+
+    // Show immediate button feedback morph (+ Add -> ✓ Added)
+    setRecentlyAddedIds((prev) => ({ ...prev, [item.id]: true }));
+    if (addTimersRef.current[item.id]) {
+      clearTimeout(addTimersRef.current[item.id]);
+    }
+    addTimersRef.current[item.id] = setTimeout(() => {
+      setRecentlyAddedIds((prev) => ({ ...prev, [item.id]: false }));
+    }, 1100);
+  };
+
   return (
     <section id="menu-section" className="py-10 sm:py-16 lg:py-20 max-w-7xl mx-auto px-4 sm:px-8">
       {/* Section Title */}
-      <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10 space-y-2 sm:space-y-3">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        className="text-center max-w-2xl mx-auto mb-8 sm:mb-10 space-y-2 sm:space-y-3"
+      >
         <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-zinc-900/60 border border-white/10 text-[10px] sm:text-xs font-semibold text-[#C29B6B] uppercase tracking-wider sm:tracking-widest">
           <span>Handcrafted Culinary Menu</span>
         </div>
@@ -101,7 +164,7 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
         <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed font-light">
           From micro-lot pour-overs to warm Italian sourdough sandwiches, choose your favorites and customize every detail for instant counter pickup or doorstep courier.
         </p>
-      </div>
+      </motion.div>
 
       {/* Controls Bar: Search & Dietary Filter */}
       <div className="mb-6 sm:mb-8 space-y-3 sm:space-y-4">
@@ -128,7 +191,8 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
 
           {/* Dietary toggle chips */}
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-            <button
+            <motion.button
+              whileTap={{ scale: 0.96 }}
               onClick={() => setDietaryFilter('all')}
               className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold border uppercase tracking-wider transition-all whitespace-nowrap ${
                 dietaryFilter === 'all'
@@ -137,8 +201,9 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
               }`}
             >
               All Diets
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.96 }}
               onClick={() => setDietaryFilter('veg')}
               className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold border uppercase tracking-wider transition-all whitespace-nowrap flex items-center gap-1.5 ${
                 dietaryFilter === 'veg'
@@ -148,8 +213,9 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               Pure Veg
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.96 }}
               onClick={() => setDietaryFilter('non-veg')}
               className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold border uppercase tracking-wider transition-all whitespace-nowrap flex items-center gap-1.5 ${
                 dietaryFilter === 'non-veg'
@@ -159,8 +225,9 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
             >
               <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
               Non-Veg
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.96 }}
               onClick={() => setOnlySpecials(!onlySpecials)}
               className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold border uppercase tracking-wider transition-all whitespace-nowrap flex items-center gap-1.5 ${
                 onlySpecials
@@ -168,8 +235,8 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
                   : 'bg-zinc-900/60 text-[#C29B6B] border-white/10 hover:border-[#C29B6B]/40'
               }`}
             >
-              Chef's Specials
-            </button>
+              Chef&apos;s Specials
+            </motion.button>
           </div>
         </div>
 
@@ -183,18 +250,26 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
                 : allMenuItems.filter((i) => i.category === cat).length;
 
             return (
-              <button
+              <motion.button
                 key={cat}
+                whileTap={{ scale: 0.96 }}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-medium tracking-wider uppercase whitespace-nowrap transition-all flex items-center gap-1.5 sm:gap-2 border ${
+                className={`relative px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-medium tracking-wider uppercase whitespace-nowrap transition-colors flex items-center gap-1.5 sm:gap-2 border ${
                   isSelected
-                    ? 'bg-[#C29B6B]/15 border-[#C29B6B] text-[#C29B6B]'
+                    ? 'border-[#C29B6B] text-[#C29B6B]'
                     : 'bg-zinc-900/40 border-white/5 text-zinc-400 hover:text-[#E5E7EB] hover:border-white/10'
                 }`}
               >
+                {isSelected && (
+                  <motion.span
+                    layoutId="menu-category-active-bg"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-xl bg-[#C29B6B]/15 -z-10"
+                  />
+                )}
                 <span>{cat}</span>
                 <span
-                  className={`text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                  className={`text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-full font-mono tabular-nums transition-colors ${
                     isSelected
                       ? 'bg-[#C29B6B] text-black font-bold'
                       : 'bg-zinc-800 text-zinc-500'
@@ -202,7 +277,7 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
                 >
                   {count}
                 </span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -210,7 +285,12 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
 
       {/* Menu Item Grid */}
       {filteredItems.length === 0 ? (
-        <div className="py-16 text-center bg-[#0E1015] border border-white/10 rounded-3xl p-8 max-w-md mx-auto">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.25 }}
+          className="py-16 text-center bg-[#0E1015] border border-white/10 rounded-3xl p-8 max-w-md mx-auto"
+        >
           <SlidersHorizontal className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
           <h3 className="text-xl font-light text-[#E5E7EB]">No Items Found</h3>
           <p className="text-xs text-zinc-400 mt-1">
@@ -227,24 +307,43 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
           >
             Reset Filters
           </button>
-        </div>
+        </motion.div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredItems.map((item) => {
+        <motion.div
+          key={`${selectedCategory}-${dietaryFilter}-${onlySpecials}`}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+        >
+          {filteredItems.map((item, idx) => {
+            const isJustAdded = Boolean(recentlyAddedIds[item.id]);
+            const inCartQty = cartItemQuantities[item.id] || 0;
+
             return (
-              <div
+              <motion.div
                 key={item.id}
-                className="group relative bg-zinc-900/40 border border-white/5 hover:border-[#C29B6B]/50 rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-xl hover:shadow-black/60 flex flex-col justify-between"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.34,
+                  delay: Math.min(idx * 0.035, 0.24),
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                whileHover={{ y: -4 }}
+                className="group relative bg-zinc-900/40 border border-white/5 hover:border-[#C29B6B]/50 rounded-2xl overflow-hidden transition-[border-color,box-shadow] duration-300 hover:shadow-2xl hover:shadow-black/70 flex flex-col justify-between"
               >
                 {/* Clickable Card Body */}
                 <div onClick={() => onSelectItem(item)} className="cursor-pointer">
                   {/* Image container */}
-                  <div className="relative aspect-[16/10] overflow-hidden bg-[#0A0B0E]">
-                    {item.image && !failedImages[item.id] ? (
+                  <div
+                    ref={(el) => {
+                      cardImageRefs.current[item.id] = el;
+                    }}
+                    className="relative aspect-[16/10] overflow-hidden bg-[#0A0B0E]"
+                  >
+                    {item.image?.trim() && !failedImages[item.id] ? (
                       <img
-                        src={item.image}
+                        src={item.image.trim()}
                         alt={item.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                         referrerPolicy="no-referrer"
                         onError={() =>
                           setFailedImages((prev) => ({ ...prev, [item.id]: true }))
@@ -279,7 +378,7 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
 
                       {item.isChefSpecial && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#C29B6B] text-black flex items-center gap-1">
-                          Chef's Pick
+                          Chef&apos;s Pick
                         </span>
                       )}
 
@@ -303,7 +402,7 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
                       <h3 className="text-sm sm:text-base font-medium text-[#E5E7EB] group-hover:text-[#C29B6B] transition-colors leading-snug">
                         {item.name}
                       </h3>
-                      <span className="text-sm sm:text-base font-mono font-medium text-[#C29B6B] whitespace-nowrap">
+                      <span className="text-sm sm:text-base font-mono tabular-nums font-medium text-[#C29B6B] whitespace-nowrap">
                         {formatPrice(item.price)}
                       </span>
                     </div>
@@ -323,32 +422,74 @@ export const MenuSection: React.FC<MenuSectionProps> = ({ onSelectItem, onQuickA
 
                 {/* Bottom Action Footer */}
                 <div className="p-3 sm:p-4 pt-0 sm:pt-1 border-t border-white/5 flex items-center justify-between gap-2">
-                  <button
-                    onClick={() => onSelectItem(item)}
-                    className="text-[11px] sm:text-xs text-zinc-400 hover:text-white transition-colors font-medium underline underline-offset-4 decoration-zinc-700"
-                  >
-                    {item.customizations || item.availableSizes ? 'Customize' : 'Details'}
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      onClick={() => onSelectItem(item)}
+                      className="text-[11px] sm:text-xs text-zinc-400 hover:text-white transition-colors font-medium underline underline-offset-4 decoration-zinc-700"
+                    >
+                      {item.customizations || item.availableSizes ? 'Customize' : 'Details'}
+                    </button>
 
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (item.customizations || item.availableSizes) {
-                        onSelectItem(item);
-                      } else {
-                        onQuickAdd(item);
-                      }
-                    }}
-                    className="px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-lg bg-zinc-800 hover:bg-[#C29B6B] text-zinc-300 hover:text-black border border-white/5 hover:border-[#C29B6B] font-semibold text-[9px] sm:text-[10px] uppercase tracking-wider flex items-center gap-1 transition-all active:scale-95"
+                    <AnimatePresence>
+                      {inCartQty > 0 && (
+                        <motion.span
+                          key={inCartQty}
+                          initial={{ scale: 0.7, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.7, opacity: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="text-[11px] font-mono tabular-nums text-[#C29B6B] font-semibold"
+                        >
+                          {inCartQty} in cart
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  <motion.button
+                    whileTap={{ scale: 0.91 }}
+                    onClick={(e) => handleQuickAddClick(e, item)}
+                    className={`min-w-[84px] px-3 py-1.5 sm:px-3.5 sm:py-1.5 rounded-lg border font-semibold text-[10px] sm:text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+                      isJustAdded
+                        ? 'bg-emerald-500 text-black border-emerald-400 shadow-md shadow-emerald-500/20'
+                        : 'bg-zinc-800 hover:bg-[#C29B6B] text-zinc-200 hover:text-black border-white/5 hover:border-[#C29B6B]'
+                    }`}
                   >
-                    <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                    <span>{item.customizations || item.availableSizes ? 'Customize' : 'Add'}</span>
-                  </button>
+                    <AnimatePresence mode="wait" initial={false}>
+                      {isJustAdded ? (
+                        <motion.span
+                          key="added"
+                          initial={{ opacity: 0, y: 5 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -5 }}
+                          transition={{ duration: 0.16 }}
+                          className="inline-flex items-center gap-1"
+                        >
+                          <Check className="w-3.5 h-3.5 stroke-[2.6]" />
+                          <span>Added</span>
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="add"
+                          initial={{ opacity: 0, y: 5 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -5 }}
+                          transition={{ duration: 0.16 }}
+                          className="inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>
+                            {item.customizations || item.availableSizes ? 'Customize' : 'Add'}
+                          </span>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </motion.button>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       )}
     </section>
   );

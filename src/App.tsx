@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { MenuSection } from './components/MenuSection';
@@ -15,9 +16,10 @@ import { TableBookingModal } from './components/TableBookingModal';
 import { OrderHistoryModal } from './components/OrderHistoryModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AdminPanelModal } from './components/AdminPanelModal';
+import { FlyToCartOverlay, FlyingCartItem } from './components/FlyToCartOverlay';
 import { MenuItem, CartItem, OrderType, OrderDetails } from './types';
 import { calculateBill } from './utils/cafeHelpers';
-import { Check } from 'lucide-react';
+import { Check, UtensilsCrossed } from 'lucide-react';
 import { User, onAuthStateChanged } from 'firebase/auth';
 import {
   auth,
@@ -89,8 +91,16 @@ export default function App() {
   const [isAdminLoginOpen, setIsAdminLoginOpen] = useState(false);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
 
-  // Toast notification when item is added
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Toast notification & fly-to-cart animation state
+  const [toastState, setToastState] = useState<{
+    id: number;
+    message: string;
+    image?: string;
+    isCartToast?: boolean;
+  } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [flyingItems, setFlyingItems] = useState<FlyingCartItem[]>([]);
+  const [cartBumpTrigger, setCartBumpTrigger] = useState(0);
 
   useEffect(() => {
     try {
@@ -108,17 +118,58 @@ export default function App() {
     }
   }, [orderHistory]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 2800);
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const showToast = (msg: string, image?: string, isCartToast = false) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastState({ id: Date.now(), message: msg, image, isCartToast });
+    toastTimerRef.current = setTimeout(() => {
+      setToastState(null);
+    }, 2900);
   };
 
+  const triggerCartFlight = (
+    name: string,
+    image?: string,
+    sourcePos?: { x: number; y: number }
+  ) => {
+    const cartTarget = document.getElementById('bottom-nav-cart-target');
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (sourcePos && cartTarget && !prefersReducedMotion) {
+      const targetRect = cartTarget.getBoundingClientRect();
+      const flightId = `fly-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setFlyingItems((prev) => [
+        ...prev,
+        {
+          id: flightId,
+          name,
+          image,
+          startX: sourcePos.x,
+          startY: sourcePos.y,
+          targetX: targetRect.left + targetRect.width / 2,
+          targetY: targetRect.top + targetRect.height / 2 - 6,
+        },
+      ]);
+    } else {
+      setCartBumpTrigger((prev) => prev + 1);
+    }
+  };
+
+  const handleFlightComplete = useCallback((flightId: string) => {
+    setFlyingItems((prev) => prev.filter((item) => item.id !== flightId));
+    setCartBumpTrigger((prev) => prev + 1);
+  }, []);
+
   // Cart actions
-  const handleAddToCart = (item: CartItem) => {
+  const handleAddToCart = (item: CartItem, sourcePos?: { x: number; y: number }) => {
     setCartItems((prev) => {
-      // Check if exact same item with exact same options already exists
       const existingIdx = prev.findIndex(
         (i) =>
           i.menuItemId === item.menuItemId &&
@@ -129,17 +180,21 @@ export default function App() {
 
       if (existingIdx > -1) {
         const copy = [...prev];
-        copy[existingIdx].quantity += item.quantity;
+        copy[existingIdx] = {
+          ...copy[existingIdx],
+          quantity: copy[existingIdx].quantity + item.quantity,
+        };
         return copy;
       } else {
         return [...prev, item];
       }
     });
 
-    showToast(`Added "${item.name}" to your cart`);
+    triggerCartFlight(item.name, item.image, sourcePos);
+    showToast(`Added "${item.name}" to your cart`, item.image, true);
   };
 
-  const handleQuickAdd = (menuItem: MenuItem) => {
+  const handleQuickAdd = (menuItem: MenuItem, sourcePos?: { x: number; y: number }) => {
     const defaultSize = menuItem.availableSizes?.[0]?.name;
     const sizeMultiplier = menuItem.availableSizes?.[0]?.priceMultiplier || 1.0;
     const unitPrice = Math.round(menuItem.price * sizeMultiplier);
@@ -158,7 +213,7 @@ export default function App() {
       isVeg: menuItem.isVeg,
     };
 
-    handleAddToCart(newItem);
+    handleAddToCart(newItem, sourcePos);
   };
 
   const handleUpdateQuantity = (id: string, newQty: number) => {
@@ -198,6 +253,13 @@ export default function App() {
   };
 
   const totalCartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const cartItemQuantities = useMemo(() => {
+    const map: Record<string, number> = {};
+    cartItems.forEach((item) => {
+      map[item.menuItemId] = (map[item.menuItemId] || 0) + item.quantity;
+    });
+    return map;
+  }, [cartItems]);
   const billSummary = calculateBill(cartItems, appliedCoupon, orderType);
 
   const handleSwitchTab = (tab: NavTab) => {
@@ -206,108 +268,164 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0B0E] text-[#E5E7EB] font-sans flex flex-col selection:bg-[#C29B6B] selection:text-black pb-16 sm:pb-20">
-      {/* Toast Notification (positioned above bottom nav) */}
-      {toastMessage && (
-        <div className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#0E1015] text-[#E5E7EB] border border-white/10 shadow-2xl flex items-center gap-2 text-xs font-semibold animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-            <Check className="w-3 h-3 stroke-[3]" />
-          </div>
-          <span>{toastMessage}</span>
-          <button
-            onClick={() => setIsCartOpen(true)}
-            className="ml-2 text-[#C29B6B] hover:underline"
-          >
-            View Cart →
-          </button>
-        </div>
-      )}
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#0A0B0E] text-[#E5E7EB] font-sans flex flex-col selection:bg-[#C29B6B] selection:text-black pb-16 sm:pb-20">
+        {/* Fly-to-Cart parabolic food trajectory layer */}
+        <FlyToCartOverlay items={flyingItems} onFlightComplete={handleFlightComplete} />
 
-      {/* Top Navbar */}
-      <Navbar
-        activeTab={activeTab}
-        onSelectTab={handleSwitchTab}
-        onOpenBookTable={() => setIsBookTableOpen(true)}
-        onOpenOrders={() => setIsOrdersOpen(true)}
-        ordersCount={orderHistory.length}
-        onOpenAdminLogin={() => {
-          if (isUserAdmin(currentUser)) {
-            setIsAdminPanelOpen(true);
-          } else {
-            setIsAdminLoginOpen(true);
-          }
-        }}
-        isAdminLoggedIn={isUserAdmin(currentUser)}
-      />
+        {/* Animated Toast Notification (positioned above bottom nav) */}
+        <AnimatePresence>
+          {toastState && (
+            <motion.div
+              key={toastState.id}
+              initial={{ opacity: 0, y: 20, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 14, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              className="fixed bottom-18 sm:bottom-22 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-3.5 py-2 rounded-2xl bg-[#0E1015]/95 backdrop-blur-xl text-[#E5E7EB] border border-[#C29B6B]/30 shadow-[0_14px_35px_rgba(0,0,0,0.7)] flex items-center gap-2.5 text-xs font-medium"
+            >
+              {toastState.isCartToast ? (
+                toastState.image?.trim() ? (
+                  <img
+                    src={toastState.image.trim()}
+                    alt=""
+                    className="w-6 h-6 rounded-full object-cover border border-[#C29B6B]/50 shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="w-6 h-6 rounded-full bg-[#C29B6B]/20 text-[#C29B6B] flex items-center justify-center shrink-0">
+                    <UtensilsCrossed className="w-3.5 h-3.5" />
+                  </div>
+                )
+              ) : (
+                <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                  <Check className="w-3 h-3 stroke-[3]" />
+                </div>
+              )}
+              <span className="truncate">{toastState.message}</span>
+              {(toastState.isCartToast || toastState.message.toLowerCase().includes('coupon')) && (
+                <button
+                  onClick={() => setIsCartOpen(true)}
+                  className="ml-1 text-[#C29B6B] hover:text-[#DFBA8C] font-semibold whitespace-nowrap shrink-0 transition-colors"
+                >
+                  View Cart →
+                </button>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-      {/* Main Page Layout Based on Selected Tab */}
-      <main className="flex-1">
-        {activeTab === 'home' && (
-          <>
-            <Hero
-              onExploreMenu={() => {
-                const el = document.getElementById('menu-section');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }}
-              onOpenBookTable={() => setIsBookTableOpen(true)}
-              onGoToContact={() => handleSwitchTab('contact')}
-            />
+        {/* Top Navbar */}
+        <Navbar
+          activeTab={activeTab}
+          onSelectTab={handleSwitchTab}
+          onOpenBookTable={() => setIsBookTableOpen(true)}
+          onOpenOrders={() => setIsOrdersOpen(true)}
+          ordersCount={orderHistory.length}
+          onOpenAdminLogin={() => {
+            if (isUserAdmin(currentUser)) {
+              setIsAdminPanelOpen(true);
+            } else {
+              setIsAdminLoginOpen(true);
+            }
+          }}
+          isAdminLoggedIn={isUserAdmin(currentUser)}
+        />
 
-            <MenuSection
-              onSelectItem={(item) => setCustomizingItem(item)}
-              onQuickAdd={handleQuickAdd}
-            />
+        {/* Main Page Layout Based on Selected Tab */}
+        <main className="flex-1">
+          <AnimatePresence mode="wait">
+            {activeTab === 'home' && (
+              <motion.div
+                key="tab-home"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+              >
+                <Hero
+                  onExploreMenu={() => {
+                    const el = document.getElementById('menu-section');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  onOpenBookTable={() => setIsBookTableOpen(true)}
+                  onGoToContact={() => handleSwitchTab('contact')}
+                />
 
-            <CafeExperience />
-          </>
-        )}
+                <MenuSection
+                  onSelectItem={(item) => setCustomizingItem(item)}
+                  onQuickAdd={handleQuickAdd}
+                  cartItemQuantities={cartItemQuantities}
+                />
 
-        {activeTab === 'offers' && (
-          <OffersPage
-            onApplyCoupon={(code) => {
-              setAppliedCoupon(code);
-              showToast(`Coupon "${code}" applied to tray!`);
-            }}
-            onExploreMenu={() => {
-              handleSwitchTab('home');
-              setTimeout(() => {
-                const el = document.getElementById('menu-section');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }, 60);
-            }}
-            onOpenCart={() => setIsCartOpen(true)}
-          />
-        )}
+                <CafeExperience />
+              </motion.div>
+            )}
 
-        {activeTab === 'contact' && (
-          <ContactPage
-            onOpenBookTable={() => setIsBookTableOpen(true)}
-          />
-        )}
-      </main>
+            {activeTab === 'offers' && (
+              <motion.div
+                key="tab-offers"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <OffersPage
+                  onApplyCoupon={(code) => {
+                    setAppliedCoupon(code);
+                    showToast(`Coupon "${code}" applied to tray!`);
+                  }}
+                  onExploreMenu={() => {
+                    handleSwitchTab('home');
+                    setTimeout(() => {
+                      const el = document.getElementById('menu-section');
+                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                    }, 60);
+                  }}
+                  onOpenCart={() => setIsCartOpen(true)}
+                />
+              </motion.div>
+            )}
 
-      {/* Footer */}
-      <Footer
-        onOpenBookTable={() => setIsBookTableOpen(true)}
-        onSelectTab={handleSwitchTab}
-        onOpenOrders={() => setIsOrdersOpen(true)}
-        ordersCount={orderHistory.length}
-      />
+            {activeTab === 'contact' && (
+              <motion.div
+                key="tab-contact"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <ContactPage
+                  onOpenBookTable={() => setIsBookTableOpen(true)}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
 
-      {/* Bottom Navigation Bar with Home, Offer's, Cart, Contact */}
-      <BottomNav
-        activeTab={activeTab}
-        onSelectTab={handleSwitchTab}
-        cartCount={totalCartCount}
-        onOpenCart={() => setIsCartOpen(true)}
-      />
+        {/* Footer */}
+        <Footer
+          onOpenBookTable={() => setIsBookTableOpen(true)}
+          onSelectTab={handleSwitchTab}
+          onOpenOrders={() => setIsOrdersOpen(true)}
+          ordersCount={orderHistory.length}
+        />
 
-      {/* Item Customizer Modal */}
-      <ItemCustomizerModal
-        item={customizingItem}
-        onClose={() => setCustomizingItem(null)}
-        onAddToCart={handleAddToCart}
-      />
+        {/* Bottom Navigation Bar with Home, Offer's, Cart, Contact */}
+        <BottomNav
+          activeTab={activeTab}
+          onSelectTab={handleSwitchTab}
+          cartCount={totalCartCount}
+          cartBumpTrigger={cartBumpTrigger}
+          onOpenCart={() => setIsCartOpen(true)}
+        />
+
+        {/* Item Customizer Modal */}
+        <ItemCustomizerModal
+          item={customizingItem}
+          onClose={() => setCustomizingItem(null)}
+          onAddToCart={handleAddToCart}
+        />
 
       {/* Cart Drawer */}
       <CartDrawer
@@ -399,6 +517,7 @@ export default function App() {
           showToast('Logged out of Admin Portal. Re-login required.');
         }}
       />
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

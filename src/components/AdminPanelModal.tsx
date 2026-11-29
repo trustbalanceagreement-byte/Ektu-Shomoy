@@ -85,8 +85,9 @@ interface ToastState {
 // Video Player for Admin Card list supporting direct URLs and chunked videos
 const AdminCardVideoPlayer: React.FC<{ offer: CafeOffer }> = ({ offer }) => {
   const [videoSrc, setVideoSrc] = useState<string>(() => {
-    if (offer.mediaUrl && !offer.mediaUrl.startsWith('firestore-chunks://')) {
-      return offer.mediaUrl;
+    const trimmed = offer.mediaUrl?.trim() || '';
+    if (trimmed && !trimmed.startsWith('firestore-chunks://')) {
+      return trimmed;
     }
     return '';
   });
@@ -121,7 +122,7 @@ const AdminCardVideoPlayer: React.FC<{ offer: CafeOffer }> = ({ offer }) => {
     );
   }
 
-  if (!videoSrc) {
+  if (!videoSrc.trim()) {
     return (
       <div className="w-full h-24 flex items-center justify-center bg-black text-zinc-400 text-xs font-mono">
         <span>Video Attached</span>
@@ -131,7 +132,7 @@ const AdminCardVideoPlayer: React.FC<{ offer: CafeOffer }> = ({ offer }) => {
 
   return (
     <video
-      src={videoSrc}
+      src={videoSrc.trim()}
       controls
       playsInline
       className="w-full max-h-36 object-contain bg-black"
@@ -1876,10 +1877,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           onChange={handlePhotoFileChange}
                           className="hidden"
                         />
-                        {mediaPreviewUrl || offerForm.mediaUrl ? (
+                        {(mediaPreviewUrl || offerForm.mediaUrl).trim() ? (
                           <div className="relative rounded-lg overflow-hidden border border-[#C29B6B]/40 bg-zinc-950">
                             <img
-                              src={mediaPreviewUrl || offerForm.mediaUrl}
+                              src={(mediaPreviewUrl || offerForm.mediaUrl).trim()}
                               alt="Selected preview"
                               className="w-full max-h-60 object-cover"
                             />
@@ -1925,10 +1926,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           onChange={handleVideoFileChange}
                           className="hidden"
                         />
-                        {mediaPreviewUrl || offerForm.mediaUrl ? (
+                        {(mediaPreviewUrl || offerForm.mediaUrl).trim() ? (
                           <div className="rounded-lg overflow-hidden border border-[#C29B6B]/40 bg-black">
                             <video
-                              src={mediaPreviewUrl || offerForm.mediaUrl}
+                              src={(mediaPreviewUrl || offerForm.mediaUrl).trim()}
                               controls
                               playsInline
                               className="w-full max-h-64 bg-black"
@@ -2076,17 +2077,18 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         </div>
                       )}
 
-                      {(offer.mediaUrl || offer.videoChunksCount) && (
+                      {(offer.mediaUrl?.trim() || (offer.mediaType === 'video' && offer.videoChunksCount)) && (
                         <div className="mt-2 rounded-lg overflow-hidden border border-white/10 bg-black max-h-36">
                           {offer.mediaType === 'video' ? (
                             <AdminCardVideoPlayer offer={offer} />
-                          ) : (
+                          ) : offer.mediaUrl?.trim() ? (
                             <img
-                              src={offer.mediaUrl}
+                              src={offer.mediaUrl.trim()}
                               alt={offer.title}
                               className="w-full max-h-36 object-cover"
+                              referrerPolicy="no-referrer"
                             />
-                          )}
+                          ) : null}
                         </div>
                       )}
                     </div>
@@ -2354,12 +2356,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         />
                       </div>
 
-                      {menuForm.image && (
+                      {menuForm.image.trim() && (
                         <div className="h-16 rounded-lg overflow-hidden border border-white/10 bg-black">
                           <img
-                            src={menuForm.image}
+                            src={menuForm.image.trim()}
                             alt="Menu preview"
                             className="w-full h-full object-cover"
+                            referrerPolicy="no-referrer"
                           />
                         </div>
                       )}
@@ -2505,9 +2508,9 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     >
                       <div className="flex items-start gap-3">
                         <div className="w-16 h-16 rounded-lg overflow-hidden bg-[#0A0B0E] border border-white/10 shrink-0 flex items-center justify-center">
-                          {item.image ? (
+                          {item.image?.trim() ? (
                             <img
-                              src={item.image}
+                              src={item.image.trim()}
                               alt={item.name}
                               className="w-full h-full object-cover"
                               referrerPolicy="no-referrer"
