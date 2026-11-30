@@ -155,11 +155,18 @@ export default function App() {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      const tableParam = params.get('table')?.trim();
+      const fromUrl = params.get('table')?.trim();
+      const justScanned = sessionStorage.getItem('es_cafe_qr_just_scanned') === '1';
+      const tableParam = fromUrl || (justScanned ? sessionStorage.getItem('es_cafe_scanned_table')?.trim() : '');
+
       if (tableParam) {
         setOrderType('dine-in');
         setScannedTable(tableParam);
         sessionStorage.setItem('es_cafe_scanned_table', tableParam);
+        sessionStorage.removeItem('es_cafe_qr_just_scanned');
+        if (window.location.search) {
+          window.history.replaceState({}, '', window.location.pathname || '/');
+        }
         showToast(`Table "${tableParam}" selected via QR`);
         setTimeout(() => {
           const el = document.getElementById('menu-section');

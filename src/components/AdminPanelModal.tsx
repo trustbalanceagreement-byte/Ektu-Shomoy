@@ -98,9 +98,9 @@ interface ToastState {
 
 function getTableOrderUrl(table: CafeTable): string {
   const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://ektushomoy.cafe';
+    typeof window !== 'undefined' ? window.location.origin : 'https://ektu-shomoy.vercel.app';
   const label = formatTableLabel(table);
-  return `${origin}/?table=${encodeURIComponent(label)}&tableId=${encodeURIComponent(table.id)}`;
+  return `${origin}/?table=${encodeURIComponent(label)}`;
 }
 
 async function downloadTableQrCard(table: CafeTable): Promise<void> {

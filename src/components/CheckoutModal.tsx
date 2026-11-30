@@ -212,16 +212,25 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <label className="text-xs font-medium text-zinc-400 block">
-                    Table / Seating Area
+                    {scannedTable?.trim() ? 'Table Number' : 'Table / Seating Area'}
                   </label>
                   {scannedTable?.trim() && (
                     <span className="inline-flex items-center gap-1 text-[11px] text-[#C29B6B] font-medium">
                       <QrCode className="w-3 h-3" />
-                      <span>Selected from Table QR</span>
+                      <span>QR Verified</span>
                     </span>
                   )}
                 </div>
-                {tableOptions.length > 0 || hasScannedCustomOption ? (
+                {scannedTable?.trim() ? (
+                  <div className="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0B0E] border border-[#C29B6B]/45 text-xs text-[#E5E7EB] flex items-center justify-between gap-2">
+                    <span className="font-semibold text-white truncate">
+                      {scannedTable.trim()}
+                    </span>
+                    <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#C29B6B]/15 text-[#C29B6B] border border-[#C29B6B]/30 shrink-0">
+                      Scanned Table
+                    </span>
+                  </div>
+                ) : tableOptions.length > 0 || hasScannedCustomOption ? (
                   <select
                     value={tableNumber}
                     onChange={(e) => setTableNumber(e.target.value)}

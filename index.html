@@ -12,6 +12,17 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var tbl = params.get('table');
+        if (tbl && tbl.trim()) {
+          sessionStorage.setItem('es_cafe_scanned_table', tbl.trim());
+          sessionStorage.setItem('es_cafe_qr_just_scanned', '1');
+          window.history.replaceState({}, '', window.location.pathname || '/');
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body class="bg-[#0A0B0E] text-[#E5E7EB] antialiased selection:bg-[#C29B6B] selection:text-black">
     <div id="root"></div>
