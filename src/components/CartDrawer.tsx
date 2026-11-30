@@ -6,11 +6,11 @@ import {
   Minus,
   ShoppingBag,
   ArrowRight,
-  Tag,
   Utensils,
   Bike,
   ShoppingCart,
   UtensilsCrossed,
+  QrCode,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CartItem, OrderType } from '../types';
@@ -26,6 +26,7 @@ interface CartDrawerProps {
   onRemoveItem: (id: string) => void;
   onClearCart: () => void;
   onProceedToCheckout: (appliedCoupon: string) => void;
+  scannedTable?: string | null;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -38,33 +39,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onRemoveItem,
   onClearCart,
   onProceedToCheckout,
+  scannedTable,
 }) => {
-  const [couponInput, setCouponInput] = useState('');
-  const [activeCoupon, setActiveCoupon] = useState('');
-  const [couponError, setCouponError] = useState('');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  const bill = calculateBill(items, activeCoupon, orderType);
-
-  const handleApplyCoupon = (codeToApply?: string) => {
-    const code = (codeToApply || couponInput).trim().toUpperCase();
-    if (!code) return;
-
-    const testBill = calculateBill(items, code, orderType);
-    if (testBill.discount > 0) {
-      setActiveCoupon(code);
-      setCouponInput(code);
-      setCouponError('');
-    } else {
-      setCouponError('Invalid or inapplicable coupon code.');
-    }
-  };
-
-  const handleRemoveCoupon = () => {
-    setActiveCoupon('');
-    setCouponInput('');
-    setCouponError('');
-  };
+  const bill = calculateBill(items, '', orderType);
 
   return (
     <AnimatePresence>
@@ -194,6 +173,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <span className="uppercase tracking-wider text-[10px]">Delivery</span>
                     </motion.button>
                   </div>
+                  {orderType === 'dine-in' && scannedTable?.trim() && (
+                    <div className="px-3 py-2 rounded-xl bg-[#C29B6B]/10 border border-[#C29B6B]/30 flex items-center justify-between text-xs text-[#E5E7EB]">
+                      <span className="inline-flex items-center gap-1.5 text-[#C29B6B] font-medium">
+                        <QrCode className="w-3.5 h-3.5 shrink-0" />
+                        <span>Table Selected via QR</span>
+                      </span>
+                      <span className="font-mono font-semibold text-white truncate max-w-[55%]">
+                        {scannedTable}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Item list */}
@@ -309,63 +299,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     ))}
                   </AnimatePresence>
                 </div>
-
-                {/* Promo Code Box */}
-                <div className="p-3.5 rounded-2xl bg-[#0A0B0E] border border-white/5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-[#E5E7EB] flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
-                      <Tag className="w-3.5 h-3.5 text-[#C29B6B]" /> Have a Promo Code?
-                    </span>
-                    {activeCoupon && (
-                      <button
-                        onClick={handleRemoveCoupon}
-                        className="text-[11px] text-rose-400 hover:underline"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="WELCOME10 / EKTIME20"
-                      value={couponInput}
-                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                      className="flex-1 px-3 py-1.5 rounded-xl bg-[#07080A] border border-white/10 text-xs text-[#E5E7EB] uppercase placeholder-zinc-600 focus:outline-none focus:border-[#C29B6B] font-mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleApplyCoupon()}
-                      className="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-[#C29B6B] hover:text-black text-xs font-semibold text-[#C29B6B] border border-white/10 transition-colors uppercase tracking-wider text-[11px]"
-                    >
-                      Apply
-                    </button>
-                  </div>
-
-                  {couponError && <p className="text-[11px] text-rose-400">{couponError}</p>}
-
-                  {bill.promoMessage && (
-                    <p className="text-[11px] text-emerald-400 font-medium">{bill.promoMessage}</p>
-                  )}
-
-                  {!activeCoupon && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      <button
-                        onClick={() => handleApplyCoupon('WELCOME10')}
-                        className="text-[10px] px-2 py-0.5 rounded-md bg-zinc-900/80 text-[#C29B6B] hover:bg-zinc-800 border border-white/10 font-mono"
-                      >
-                        WELCOME10 (10% Off)
-                      </button>
-                      <button
-                        onClick={() => handleApplyCoupon('EKTIME20')}
-                        className="text-[10px] px-2 py-0.5 rounded-md bg-zinc-900/80 text-[#C29B6B] hover:bg-zinc-800 border border-white/10 font-mono"
-                      >
-                        EKTIME20 (20% Off)
-                      </button>
-                    </div>
-                  )}
-                </div>
               </div>
             )}
 
@@ -379,15 +312,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       {formatPrice(bill.subtotal)}
                     </span>
                   </div>
-
-                  {bill.discount > 0 && (
-                    <div className="flex justify-between text-emerald-400 font-medium">
-                      <span>Discount ({activeCoupon})</span>
-                      <span className="font-mono tabular-nums">
-                        -{formatPrice(bill.discount)}
-                      </span>
-                    </div>
-                  )}
 
                   {bill.deliveryFee > 0 && (
                     <div className="flex justify-between">
@@ -410,7 +334,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <motion.button
                   id="proceed-checkout-btn"
                   whileTap={{ scale: 0.98 }}
-                  onClick={() => onProceedToCheckout(activeCoupon)}
+                  onClick={() => onProceedToCheckout('')}
                   className="w-full py-3.5 px-5 rounded-xl bg-[#C29B6B] hover:bg-[#B18A5A] text-black font-semibold uppercase tracking-widest text-xs flex items-center justify-between shadow-lg shadow-[#C29B6B]/10 transition-colors"
                 >
                   <span>Proceed to Checkout</span>

@@ -108,3 +108,12 @@ export interface CafeOffer {
   isActive: boolean;
   createdAt: string;
 }
+
+export interface CafeTable {
+  id: string;
+  tableNumber: string;
+  area?: string;
+  seats?: number;
+  isActive: boolean;
+  createdAt: string;
+}

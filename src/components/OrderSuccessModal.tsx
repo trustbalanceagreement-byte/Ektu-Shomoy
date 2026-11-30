@@ -122,9 +122,11 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
               <strong className="text-[#E5E7EB] print:text-black font-medium text-xs">
                 {order.customerName}
               </strong>
-              <div className="text-[11px] text-zinc-400 print:text-gray-600 font-mono mt-0.5">
-                {order.customerPhone}
-              </div>
+              {order.customerPhone && order.customerPhone !== 'N/A' && (
+                <div className="text-[11px] text-zinc-400 print:text-gray-600 font-mono mt-0.5">
+                  {order.customerPhone}
+                </div>
+              )}
             </div>
 
             <div>

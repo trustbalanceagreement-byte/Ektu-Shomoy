@@ -17,7 +17,8 @@ import { OrderHistoryModal } from './components/OrderHistoryModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { FlyToCartOverlay, FlyingCartItem } from './components/FlyToCartOverlay';
-import { MenuItem, CartItem, OrderType, OrderDetails } from './types';
+import { MenuItem, CartItem, OrderType, OrderDetails, CafeTable } from './types';
+import { mergeCafeTables } from './data/tablesData';
 import { calculateBill } from './utils/cafeHelpers';
 import { Check, UtensilsCrossed } from 'lucide-react';
 import { User, onAuthStateChanged } from 'firebase/auth';
@@ -25,6 +26,8 @@ import {
   auth,
   saveOrderToFirestore,
   fetchUserOrders,
+  fetchAllTables,
+  subscribeToTables,
   signInWithGoogle,
   logOutUser,
   isUserAdmin,
@@ -80,6 +83,37 @@ export default function App() {
 
   const [orderType, setOrderType] = useState<OrderType>('dine-in');
   const [appliedCoupon, setAppliedCoupon] = useState<string>('');
+  const [remoteTables, setRemoteTables] = useState<CafeTable[]>([]);
+  const [scannedTable, setScannedTable] = useState<string | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get('table')?.trim();
+      if (fromUrl) {
+        sessionStorage.setItem('es_cafe_scanned_table', fromUrl);
+        return fromUrl;
+      }
+      return sessionStorage.getItem('es_cafe_scanned_table');
+    } catch {
+      return null;
+    }
+  });
+
+  const cafeTables = useMemo(() => mergeCafeTables(remoteTables), [remoteTables]);
+
+  // Sync admin-managed tables in real time
+  useEffect(() => {
+    fetchAllTables()
+      .then((res) => {
+        if (res) setRemoteTables(res);
+      })
+      .catch(() => {});
+
+    const unsubTables = subscribeToTables((updated) => {
+      setRemoteTables(updated || []);
+    });
+
+    return () => unsubTables();
+  }, []);
 
   // Modals state
   const [customizingItem, setCustomizingItem] = useState<MenuItem | null>(null);
@@ -119,6 +153,23 @@ export default function App() {
   }, [orderHistory]);
 
   useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tableParam = params.get('table')?.trim();
+      if (tableParam) {
+        setOrderType('dine-in');
+        setScannedTable(tableParam);
+        sessionStorage.setItem('es_cafe_scanned_table', tableParam);
+        showToast(`Table "${tableParam}" selected via QR`);
+        setTimeout(() => {
+          const el = document.getElementById('menu-section');
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 350);
+      }
+    } catch {
+      // ignore URL parsing issues
+    }
+
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
@@ -438,6 +489,7 @@ export default function App() {
         onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}
         onProceedToCheckout={handleProceedToCheckout}
+        scannedTable={scannedTable}
       />
 
       {/* Express Payment & Checkout Modal */}
@@ -448,6 +500,8 @@ export default function App() {
         orderType={orderType}
         appliedCoupon={appliedCoupon}
         onOrderSuccess={handleOrderSuccess}
+        tables={cafeTables}
+        scannedTable={scannedTable}
       />
 
       {/* Order Success & Tax Invoice Modal */}

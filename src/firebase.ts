@@ -32,7 +32,7 @@ import {
   getDownloadURL,
 } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
-import { OrderDetails, CafeOffer, MenuItem } from './types';
+import { OrderDetails, CafeOffer, MenuItem, CafeTable } from './types';
 
 // Initialize Firebase App safely
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -174,7 +174,7 @@ export async function saveOrderToFirestore(order: OrderDetails): Promise<void> {
     orderId: sanitizedId,
     orderType: order.orderType,
     customerName: order.customerName || 'Guest Patron',
-    customerPhone: order.customerPhone || 'N/A',
+    customerPhone: order.customerPhone?.trim() || '',
     tableNumber: order.tableNumber || '',
     customerAddress: order.customerAddress || '',
     pickupTime: order.pickupTime || '',
@@ -913,6 +913,66 @@ export async function deleteMenuItemDoc(itemId: string): Promise<void> {
   const path = `menuItems/${sanitizedId}`;
   try {
     await deleteDoc(doc(db, 'menuItems', sanitizedId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// -------------------------------------------------------------
+// Cafe Dining Tables Management (Firestore)
+// -------------------------------------------------------------
+
+export async function fetchAllTables(): Promise<CafeTable[]> {
+  const path = 'tables';
+  try {
+    const snap = await getDocs(collection(db, path));
+    const list = snap.docs.map((d) => ({ ...(d.data() as CafeTable), id: d.id }));
+    list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    return list;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export function subscribeToTables(onUpdate: (tables: CafeTable[]) => void): () => void {
+  return onSnapshot(
+    collection(db, 'tables'),
+    (snap) => {
+      const list = snap.docs.map((d) => ({ ...(d.data() as CafeTable), id: d.id }));
+      list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      onUpdate(list);
+    },
+    (err) => {
+      console.warn('Tables subscription note:', err);
+    }
+  );
+}
+
+export async function saveTableDoc(table: CafeTable): Promise<void> {
+  const sanitizedId = table.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const path = `tables/${sanitizedId}`;
+  try {
+    const cleanTable = Object.fromEntries(
+      Object.entries({
+        id: sanitizedId,
+        tableNumber: (table.tableNumber || '').trim().slice(0, 60),
+        area: (table.area || '').trim().slice(0, 100),
+        seats: Math.max(1, Math.min(50, Number(table.seats) || 4)),
+        isActive: table.isActive !== false,
+        createdAt: table.createdAt || new Date().toISOString(),
+      }).filter(([_, v]) => v !== undefined)
+    );
+    await setDoc(doc(db, 'tables', sanitizedId), cleanTable, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteTableDoc(tableId: string): Promise<void> {
+  const sanitizedId = tableId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const path = `tables/${sanitizedId}`;
+  try {
+    await deleteDoc(doc(db, 'tables', sanitizedId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

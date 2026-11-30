@@ -107,7 +107,7 @@
           "description": "ISO timestamp or server timestamp of order creation"
         }
       },
-      "required": ["orderId", "orderType", "customerName", "customerPhone", "items", "total", "orderStatus"]
+      "required": ["orderId", "orderType", "customerName", "items", "total", "orderStatus"]
     },
     "reservation": {
       "title": "Reservation",
@@ -351,6 +351,41 @@
         }
       },
       "required": ["id", "name", "category", "price", "description", "isVeg"]
+    },
+    "cafeTable": {
+      "title": "CafeTable",
+      "description": "Dining table managed by admin with scannable QR code ordering",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Unique table identifier"
+        },
+        "tableNumber": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Display table name or number (e.g. Table 7)"
+        },
+        "area": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional seating area (e.g. Patio Garden)"
+        },
+        "seats": {
+          "type": "number",
+          "description": "Number of seats at table"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether table is active and shown during checkout"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when created or updated"
+        }
+      },
+      "required": ["id", "tableNumber", "isActive"]
     }
   },
   "firestore": {
@@ -389,6 +424,12 @@
         "$ref": "#/entities/menuItem"
       },
       "description": "Cafe menu items added or customized by admin"
+    },
+    "/tables/{tableId}": {
+      "schema": {
+        "$ref": "#/entities/cafeTable"
+      },
+      "description": "Cafe dining tables and QR ordering targets managed by admin"
     }
   }
 }

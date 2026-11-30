@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
   Banknote,
-  CheckCircle2,
   Lock,
   ArrowRight,
   ShieldCheck,
   AlertCircle,
+  QrCode,
 } from 'lucide-react';
-import { CartItem, OrderType, PaymentMethod, OrderDetails } from '../types';
+import { CartItem, OrderType, PaymentMethod, OrderDetails, CafeTable } from '../types';
 import { CAFE_INFO } from '../data/menuData';
+import { DEFAULT_CAFE_TABLES, formatTableLabel } from '../data/tablesData';
 import { formatPrice, calculateBill } from '../utils/cafeHelpers';
 
 interface CheckoutModalProps {
@@ -19,6 +20,8 @@ interface CheckoutModalProps {
   orderType: OrderType;
   appliedCoupon: string;
   onOrderSuccess: (order: OrderDetails) => void;
+  tables?: CafeTable[];
+  scannedTable?: string | null;
 }
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
@@ -28,25 +31,57 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   orderType,
   appliedCoupon,
   onOrderSuccess,
+  tables,
+  scannedTable,
 }) => {
-  if (!isOpen) return null;
-
-  const bill = calculateBill(items, appliedCoupon, orderType);
+  const availableTables = useMemo(
+    () => (tables !== undefined ? tables : DEFAULT_CAFE_TABLES),
+    [tables]
+  );
+  const tableOptions = useMemo(
+    () => availableTables.map((t) => ({ id: t.id, label: formatTableLabel(t) })),
+    [availableTables]
+  );
 
   // Form states
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [tableNumber, setTableNumber] = useState('Table 4 (Garden)');
+  const [tableNumber, setTableNumber] = useState(() => {
+    if (scannedTable?.trim()) return scannedTable.trim();
+    const first = availableTables[0];
+    return first ? formatTableLabel(first) : '';
+  });
   const [pickupTime, setPickupTime] = useState('15-20 mins (Earliest)');
   const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [specialNotes, setSpecialNotes] = useState('');
 
   // Payment method: Counter only per request
   const paymentMethod: PaymentMethod = 'counter';
   const [isProcessing, setIsProcessing] = useState(false);
   const [formError, setFormError] = useState('');
 
+  // Keep selected table synced with QR scan or live admin table updates
+  useEffect(() => {
+    if (!isOpen) return;
+    if (scannedTable?.trim()) {
+      setTableNumber(scannedTable.trim());
+      return;
+    }
+    setTableNumber((prev) => {
+      if (prev && tableOptions.some((opt) => opt.label === prev)) {
+        return prev;
+      }
+      return tableOptions[0]?.label || '';
+    });
+  }, [isOpen, scannedTable, tableOptions]);
+
+  if (!isOpen) return null;
+
+  const bill = calculateBill(items, appliedCoupon, orderType);
   const simulatedOrderId = `ES-${Math.floor(100000 + Math.random() * 900000)}`;
+
+  const hasScannedCustomOption =
+    Boolean(scannedTable?.trim()) &&
+    !tableOptions.some((opt) => opt.label === scannedTable?.trim());
 
   const handleProcessPayment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,10 +90,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setFormError('Please provide your name for the order receipt.');
       return;
     }
-    if (!customerPhone.trim() || customerPhone.length < 10) {
-      setFormError('Please enter a valid 10-digit mobile number.');
+
+    const trimmedPhone = customerPhone.trim();
+    if (trimmedPhone.length > 0 && trimmedPhone.length < 10) {
+      setFormError('Please enter a valid 10-digit mobile number or leave it blank.');
       return;
     }
+
+    if (orderType === 'dine-in' && !tableNumber.trim()) {
+      setFormError('Please select or enter your table number.');
+      return;
+    }
+
     if (orderType === 'delivery' && !deliveryAddress.trim()) {
       setFormError('Please provide your complete delivery address.');
       return;
@@ -74,12 +117,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         orderId: simulatedOrderId,
         createdAt: new Date().toISOString(),
         orderType,
-        tableNumber: orderType === 'dine-in' ? tableNumber : undefined,
+        tableNumber: orderType === 'dine-in' ? tableNumber.trim() : undefined,
         customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
+        customerPhone: trimmedPhone,
         customerAddress: orderType === 'delivery' ? deliveryAddress.trim() : undefined,
         pickupTime: orderType === 'takeaway' ? pickupTime : undefined,
-        specialNotes: specialNotes.trim() || undefined,
         items,
         subtotal: bill.subtotal,
         discount: bill.discount,
@@ -153,12 +195,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
               <div>
                 <label className="text-xs font-medium text-zinc-400 block mb-1">
-                  Phone Number (For Bill SMS) <span className="text-rose-400">*</span>
+                  Phone Number <span className="text-zinc-500 font-normal">(Optional)</span>
                 </label>
                 <input
                   type="tel"
-                  required
-                  placeholder="+91 98765 43210"
+                  placeholder="+91 98765 43210 (Optional)"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0B0E] border border-white/10 text-xs text-[#E5E7EB] placeholder-zinc-600 focus:outline-none focus:border-[#C29B6B] font-mono"
@@ -169,21 +210,41 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             {/* Conditional field according to OrderType */}
             {orderType === 'dine-in' && (
               <div>
-                <label className="text-xs font-medium text-zinc-400 block mb-1">
-                  Table / Seating Area
-                </label>
-                <select
-                  value={tableNumber}
-                  onChange={(e) => setTableNumber(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0B0E] border border-white/10 text-xs text-[#E5E7EB] focus:outline-none focus:border-[#C29B6B]"
-                >
-                  <option value="Table 1 (Indoor AC)">Table 1 (Indoor AC Lounge)</option>
-                  <option value="Table 2 (Indoor AC)">Table 2 (Indoor AC Lounge)</option>
-                  <option value="Table 3 (Window Seat)">Table 3 (Window View)</option>
-                  <option value="Table 4 (Garden)">Table 4 (Patio Garden)</option>
-                  <option value="Table 5 (Garden)">Table 5 (Patio Garden)</option>
-                  <option value="Bar Counter 1">Espresso Bar Counter</option>
-                </select>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="text-xs font-medium text-zinc-400 block">
+                    Table / Seating Area
+                  </label>
+                  {scannedTable?.trim() && (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#C29B6B] font-medium">
+                      <QrCode className="w-3 h-3" />
+                      <span>Selected from Table QR</span>
+                    </span>
+                  )}
+                </div>
+                {tableOptions.length > 0 || hasScannedCustomOption ? (
+                  <select
+                    value={tableNumber}
+                    onChange={(e) => setTableNumber(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0B0E] border border-white/10 text-xs text-[#E5E7EB] focus:outline-none focus:border-[#C29B6B]"
+                  >
+                    {hasScannedCustomOption && scannedTable?.trim() && (
+                      <option value={scannedTable.trim()}>{scannedTable.trim()}</option>
+                    )}
+                    {tableOptions.map((opt) => (
+                      <option key={opt.id} value={opt.label}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    placeholder="Enter table number (e.g. Table 1)"
+                    value={tableNumber}
+                    onChange={(e) => setTableNumber(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0B0E] border border-white/10 text-xs text-[#E5E7EB] placeholder-zinc-600 focus:outline-none focus:border-[#C29B6B]"
+                  />
+                )}
               </div>
             )}
 

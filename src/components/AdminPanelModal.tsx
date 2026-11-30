@@ -30,9 +30,19 @@ import {
   UtensilsCrossed,
   Eye,
   EyeOff,
+  QrCode,
+  Download,
+  Copy,
 } from 'lucide-react';
-import { OrderDetails, CafeOffer, MenuItem } from '../types';
+import QRCode from 'qrcode';
+import { OrderDetails, CafeOffer, MenuItem, CafeTable } from '../types';
 import { MENU_ITEMS, MENU_CATEGORIES } from '../data/menuData';
+import {
+  DEFAULT_TABLE_IDS,
+  formatTableLabel,
+  mergeCafeTables,
+  formatOrderTableDisplay,
+} from '../data/tablesData';
 import {
   ReservationData,
   InquiryData,
@@ -40,11 +50,13 @@ import {
   subscribeToReservations,
   subscribeToOffers,
   subscribeToMenuItems,
+  subscribeToTables,
   fetchAllOrdersForAdmin,
   fetchAllReservationsForAdmin,
   fetchAllInquiriesForAdmin,
   fetchAllOffers,
   fetchAllMenuItems,
+  fetchAllTables,
   saveOrderToFirestore,
   updateOrderStatus,
   deleteOrderDoc,
@@ -55,6 +67,8 @@ import {
   deleteOfferDoc,
   saveMenuItemDoc,
   deleteMenuItemDoc,
+  saveTableDoc,
+  deleteTableDoc,
   logOutAdmin,
   ADMIN_EMAIL,
   uploadOfferMediaFile,
@@ -72,7 +86,7 @@ interface AdminPanelModalProps {
   onLoggedOut: () => void;
 }
 
-type AdminTab = 'orders' | 'menu' | 'reservations' | 'offers' | 'inquiries';
+type AdminTab = 'orders' | 'menu' | 'tables' | 'reservations' | 'offers' | 'inquiries';
 type OrderFilter = 'all' | 'pending' | 'completed';
 type ReservationFilter = 'all' | 'confirmed' | 'cancelled';
 
@@ -81,6 +95,130 @@ interface ToastState {
   undoLabel?: string;
   onUndo?: () => void;
 }
+
+function getTableOrderUrl(table: CafeTable): string {
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://ektushomoy.cafe';
+  const label = formatTableLabel(table);
+  return `${origin}/?table=${encodeURIComponent(label)}&tableId=${encodeURIComponent(table.id)}`;
+}
+
+async function downloadTableQrCard(table: CafeTable): Promise<void> {
+  const orderUrl = getTableOrderUrl(table);
+  const qrDataUrl = await QRCode.toDataURL(orderUrl, {
+    width: 440,
+    margin: 2,
+    color: {
+      dark: '#0A0B0E',
+      light: '#FFFFFF',
+    },
+  });
+
+  const qrImg = new Image();
+  qrImg.src = qrDataUrl;
+  await new Promise<void>((resolve, reject) => {
+    qrImg.onload = () => resolve();
+    qrImg.onerror = () => reject(new Error('QR image load failed'));
+  });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 820;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Card background
+  ctx.fillStyle = '#0E1015';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle gold frame
+  ctx.strokeStyle = '#C29B6B';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+
+  // Cafe branding header
+  ctx.fillStyle = '#C29B6B';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('EKTU SHOMOY CAFE', canvas.width / 2, 86);
+
+  ctx.fillStyle = '#9CA3AF';
+  ctx.font = '16px sans-serif';
+  ctx.fillText('SCAN QR TO ORDER FROM YOUR TABLE', canvas.width / 2, 118);
+
+  // White QR container
+  const boxSize = 440;
+  const boxX = (canvas.width - boxSize) / 2;
+  const boxY = 152;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(boxX, boxY, boxSize, boxSize);
+  ctx.drawImage(qrImg, boxX + 12, boxY + 12, boxSize - 24, boxSize - 24);
+
+  // Table name & area
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 42px sans-serif';
+  ctx.fillText(table.tableNumber, canvas.width / 2, 658);
+
+  if (table.area) {
+    ctx.fillStyle = '#C29B6B';
+    ctx.font = '600 22px sans-serif';
+    ctx.fillText(table.area, canvas.width / 2, 698);
+  }
+
+  ctx.fillStyle = '#9CA3AF';
+  ctx.font = '16px sans-serif';
+  ctx.fillText('Instant Kitchen Dispatch · No App Needed', canvas.width / 2, 756);
+
+  const link = document.createElement('a');
+  const slug = table.tableNumber.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  link.download = `ektu-shomoy-${slug || 'table'}-qr.png`;
+  link.href = canvas.toDataURL('image/png');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+const TableQrPreview: React.FC<{ table: CafeTable }> = ({ table }) => {
+  const [qrSrc, setQrSrc] = useState<string>('');
+  const orderUrl = getTableOrderUrl(table);
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(orderUrl, {
+      width: 240,
+      margin: 1,
+      color: {
+        dark: '#0A0B0E',
+        light: '#FFFFFF',
+      },
+    })
+      .then((url) => {
+        if (active) setQrSrc(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [orderUrl]);
+
+  if (!qrSrc) {
+    return (
+      <div className="w-36 h-36 rounded-xl bg-white flex items-center justify-center text-zinc-500">
+        <Loader2 className="w-5 h-5 animate-spin text-[#C29B6B]" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-2.5 rounded-xl bg-white shadow-md inline-flex items-center justify-center">
+      <img
+        src={qrSrc}
+        alt={`QR code for ${table.tableNumber}`}
+        className="w-32 h-32 object-contain"
+      />
+    </div>
+  );
+};
 
 // Video Player for Admin Card list supporting direct URLs and chunked videos
 const AdminCardVideoPlayer: React.FC<{ offer: CafeOffer }> = ({ offer }) => {
@@ -157,7 +295,14 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [inquiries, setInquiries] = useState<InquiryData[]>([]);
   const [offers, setOffers] = useState<CafeOffer[]>([]);
   const [remoteMenuItems, setRemoteMenuItems] = useState<MenuItem[]>([]);
+  const [remoteTables, setRemoteTables] = useState<CafeTable[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Table Management State
+  const [tableNumberInput, setTableNumberInput] = useState('');
+  const [tableAreaInput, setTableAreaInput] = useState('');
+  const [tableSeatsInput, setTableSeatsInput] = useState('4');
+  const [isSavingTable, setIsSavingTable] = useState(false);
 
   // Menu Management State
   const [menuSearchQuery, setMenuSearchQuery] = useState('');
@@ -268,6 +413,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
           console.warn('Menu items fetch note:', e);
           return [];
         }),
+      fetchAllTables()
+        .then((res) => setRemoteTables(res || []))
+        .catch((e) => {
+          console.warn('Tables fetch note:', e);
+          return [];
+        }),
     ])
       .catch((err) => console.warn('Admin initial fetch note:', err))
       .finally(() => setIsLoading(false));
@@ -288,11 +439,16 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       setRemoteMenuItems(updatedMenu || []);
     });
 
+    const unsubTables = subscribeToTables((updatedTables) => {
+      setRemoteTables(updatedTables || []);
+    });
+
     return () => {
       unsubOrders();
       unsubReservations();
       unsubOffers();
       unsubMenu();
+      unsubTables();
     };
   }, [isOpen]);
 
@@ -321,18 +477,20 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const handleRefresh = async () => {
     setIsLoading(true);
     try {
-      const [ord, res, inq, off, menu] = await Promise.all([
+      const [ord, res, inq, off, menu, tbls] = await Promise.all([
         fetchAllOrdersForAdmin(),
         fetchAllReservationsForAdmin(),
         fetchAllInquiriesForAdmin(),
         fetchAllOffers(),
         fetchAllMenuItems(),
+        fetchAllTables(),
       ]);
       setOrders(ord || []);
       setReservations(res || []);
       setInquiries(inq || []);
       setOffers(off || []);
       setRemoteMenuItems(menu || []);
+      setRemoteTables(tbls || []);
       triggerToast('Data synced with Cloud Firestore');
     } catch {
       triggerToast('Could not refresh data');
@@ -925,13 +1083,124 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         undoLabel: 'Undo',
         onUndo: async () => {
           await saveMenuItemDoc(item);
-          setRemoteMenuItems((prev) => [item, ...prev]);
+          setRemoteMenuItems((prev) =>
+            prev.some((i) => i.id === item.id)
+              ? prev.map((i) => (i.id === item.id ? item : i))
+              : [item, ...prev]
+          );
           triggerToast(`"${item.name}" restored`);
         },
       });
     } catch {
       setRemoteMenuItems(previous);
       triggerToast('Failed to delete menu item');
+    }
+  };
+
+  // --- Tables & QR Code Management Handlers ---
+  const activeTables = React.useMemo(() => mergeCafeTables(remoteTables), [remoteTables]);
+
+  const handleAddTable = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = tableNumberInput.trim();
+    if (!num) {
+      triggerToast('Please enter a table name or number (e.g. Table 6)');
+      return;
+    }
+
+    setIsSavingTable(true);
+    const newTable: CafeTable = {
+      id: `table_${Date.now()}`,
+      tableNumber: num,
+      area: tableAreaInput.trim(),
+      seats: Math.max(1, Math.min(50, Number(tableSeatsInput) || 4)),
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      await saveTableDoc(newTable);
+      setRemoteTables((prev) =>
+        prev.some((t) => t.id === newTable.id)
+          ? prev.map((t) => (t.id === newTable.id ? newTable : t))
+          : [newTable, ...prev]
+      );
+      setTableNumberInput('');
+      setTableAreaInput('');
+      setTableSeatsInput('4');
+      triggerToast(`"${formatTableLabel(newTable)}" added with QR code`);
+    } catch (err: any) {
+      console.error('Add table error:', err);
+      triggerToast(err?.message || 'Failed to add table');
+    } finally {
+      setIsSavingTable(false);
+    }
+  };
+
+  const handleDeleteTable = async (table: CafeTable) => {
+    const isBuiltIn = DEFAULT_TABLE_IDS.has(table.id);
+    if (isBuiltIn) {
+      const deactivated: CafeTable = { ...table, isActive: false };
+      const previous = remoteTables;
+      setRemoteTables((prev) => {
+        const exists = prev.some((t) => t.id === table.id);
+        return exists
+          ? prev.map((t) => (t.id === table.id ? deactivated : t))
+          : [deactivated, ...prev];
+      });
+      try {
+        await saveTableDoc(deactivated);
+        triggerToast(`"${formatTableLabel(table)}" deleted`, {
+          undoLabel: 'Undo',
+          onUndo: async () => {
+            await saveTableDoc({ ...table, isActive: true });
+            triggerToast(`"${formatTableLabel(table)}" restored`);
+          },
+        });
+      } catch {
+        setRemoteTables(previous);
+        triggerToast('Failed to delete table');
+      }
+      return;
+    }
+
+    const previous = remoteTables;
+    setRemoteTables((prev) => prev.filter((t) => t.id !== table.id));
+    try {
+      await deleteTableDoc(table.id);
+      triggerToast(`"${formatTableLabel(table)}" deleted`, {
+        undoLabel: 'Undo',
+        onUndo: async () => {
+          await saveTableDoc(table);
+          setRemoteTables((prev) =>
+            prev.some((t) => t.id === table.id)
+              ? prev.map((t) => (t.id === table.id ? table : t))
+              : [table, ...prev]
+          );
+          triggerToast(`"${formatTableLabel(table)}" restored`);
+        },
+      });
+    } catch {
+      setRemoteTables(previous);
+      triggerToast('Failed to delete table');
+    }
+  };
+
+  const handleDownloadQr = async (table: CafeTable) => {
+    try {
+      await downloadTableQrCard(table);
+      triggerToast(`Downloaded QR for ${table.tableNumber}`);
+    } catch {
+      triggerToast('Could not generate QR download');
+    }
+  };
+
+  const handleCopyTableLink = async (table: CafeTable) => {
+    try {
+      await navigator.clipboard.writeText(getTableOrderUrl(table));
+      triggerToast(`Copied order link for ${table.tableNumber}`);
+    } catch {
+      triggerToast('Could not copy link');
     }
   };
 
@@ -1171,6 +1440,20 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
         <button
           type="button"
+          onClick={() => setActiveTab('tables')}
+          className={`min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
+            activeTab === 'tables'
+              ? 'bg-[#C29B6B] text-black font-semibold'
+              : 'text-zinc-400 hover:text-white hover:bg-white/5'
+          }`}
+        >
+          <QrCode className="w-4 h-4 shrink-0" />
+          <span>Tables &amp; QR</span>
+          <span className="font-mono tabular-nums text-xs opacity-80">({activeTables.length})</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('reservations')}
           className={`min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
             activeTab === 'reservations'
@@ -1354,11 +1637,16 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             <span className="font-mono tabular-nums text-sm sm:text-base font-semibold text-white">
                               #{order.orderId}
                             </span>
+                            {order.tableNumber && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#C29B6B]/20 border border-[#C29B6B]/45 text-[#DFBA8C] text-xs font-semibold">
+                                <Utensils className="w-3 h-3 shrink-0" />
+                                <span>{formatOrderTableDisplay(order.tableNumber)}</span>
+                              </span>
+                            )}
                             <span className="text-zinc-600" aria-hidden="true">·</span>
                             <span className="inline-flex items-center gap-1 text-xs text-zinc-300 capitalize">
                               {getOrderTypeIcon(order.orderType)}
                               <span>{order.orderType}</span>
-                              {order.tableNumber ? ` · Table ${order.tableNumber}` : ''}
                               {order.pickupTime ? ` · Pickup ${order.pickupTime}` : ''}
                             </span>
                           </div>
@@ -1394,20 +1682,35 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       {/* Customer & Delivery Details */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                         <div className="min-w-0">
-                          <span className="text-[11px] text-zinc-500 block">Customer</span>
-                          <span className="font-medium text-white truncate block mt-0.5">
-                            {order.customerName}
+                          <span className="text-[11px] text-zinc-500 block">
+                            Customer {order.tableNumber ? '& Table' : ''}
                           </span>
+                          <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                            <span className="font-medium text-white truncate">
+                              {order.customerName}
+                            </span>
+                            {order.tableNumber && (
+                              <span className="text-[11px] font-mono font-semibold text-[#C29B6B] bg-[#C29B6B]/10 border border-[#C29B6B]/30 px-2 py-0.5 rounded">
+                                {formatOrderTableDisplay(order.tableNumber)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="min-w-0">
                           <span className="text-[11px] text-zinc-500 block">Phone</span>
-                          <a
-                            href={`tel:${order.customerPhone}`}
-                            className="font-mono tabular-nums font-medium text-[#C29B6B] hover:underline inline-flex items-center gap-1.5 mt-0.5"
-                          >
-                            <Phone className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">{order.customerPhone}</span>
-                          </a>
+                          {order.customerPhone && order.customerPhone !== 'N/A' ? (
+                            <a
+                              href={`tel:${order.customerPhone}`}
+                              className="font-mono tabular-nums font-medium text-[#C29B6B] hover:underline inline-flex items-center gap-1.5 mt-0.5"
+                            >
+                              <Phone className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{order.customerPhone}</span>
+                            </a>
+                          ) : (
+                            <span className="text-zinc-500 italic inline-block mt-0.5">
+                              Not provided
+                            </span>
+                          )}
                         </div>
                         {order.customerAddress && (
                           <div className="sm:col-span-2 pt-2 border-t border-white/5">
@@ -2591,7 +2894,161 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         )}
 
         {/* ========================================================= */}
-        {/* 4. GUEST MESSAGES / INQUIRIES TAB                         */}
+        {/* 4. TABLES & QR CODE MANAGEMENT TAB                        */}
+        {/* ========================================================= */}
+        {activeTab === 'tables' && (
+          <div className="space-y-5 max-w-7xl mx-auto">
+            {/* Add Table & Generate QR Form */}
+            <div className="p-4 sm:p-5 rounded-xl bg-[#12141B] border border-[#C29B6B]/30 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                  <QrCode className="w-4 h-4 text-[#C29B6B]" />
+                  <span>Add Table &amp; Generate QR Code</span>
+                </h3>
+                <p className="text-xs text-zinc-400">
+                  Tables added here appear in the customer Checkout dropdown and get a downloadable QR code for table-side ordering.
+                </p>
+              </div>
+
+              <form onSubmit={handleAddTable} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                <div className="space-y-1">
+                  <label className="text-xs text-zinc-300 font-medium block">
+                    Table Name / Number *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={tableNumberInput}
+                    onChange={(e) => setTableNumberInput(e.target.value)}
+                    placeholder="e.g. Table 6 or VIP 1"
+                    className="w-full h-10 px-3 bg-[#0A0B0E] border border-white/10 rounded-lg text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#C29B6B]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs text-zinc-300 font-medium block">
+                    Seating Area (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={tableAreaInput}
+                    onChange={(e) => setTableAreaInput(e.target.value)}
+                    placeholder="e.g. Rooftop, Indoor AC"
+                    className="w-full h-10 px-3 bg-[#0A0B0E] border border-white/10 rounded-lg text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#C29B6B]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs text-zinc-300 font-medium block">
+                    Seats
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={tableSeatsInput}
+                    onChange={(e) => setTableSeatsInput(e.target.value)}
+                    className="w-full h-10 px-3 bg-[#0A0B0E] border border-white/10 rounded-lg text-xs font-mono text-white focus:outline-none focus:border-[#C29B6B]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSavingTable}
+                  className="h-10 px-4 rounded-lg bg-[#C29B6B] hover:bg-[#b08856] text-black font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-70 whitespace-nowrap"
+                >
+                  {isSavingTable ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Adding...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-4 h-4" />
+                      <span>Add Table &amp; QR</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+
+            {/* Active Tables Grid */}
+            {activeTables.length === 0 ? (
+              <div className="text-center py-16 px-4 rounded-xl bg-[#12141B] border border-white/10 space-y-2">
+                <QrCode className="w-10 h-10 text-zinc-600 mx-auto" />
+                <p className="text-sm font-medium text-white">No Tables Configured</p>
+                <p className="text-xs text-zinc-400">
+                  Add a table above to generate its QR code and show it in customer checkout.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {activeTables.map((table) => {
+                  const fullLabel = formatTableLabel(table);
+                  return (
+                    <div
+                      key={table.id}
+                      className="p-4 sm:p-5 rounded-xl bg-[#12141B] border border-white/10 hover:border-[#C29B6B]/35 transition-colors flex flex-col justify-between gap-4"
+                    >
+                      <div className="flex items-start justify-between gap-2 pb-3 border-b border-white/10">
+                        <div className="min-w-0">
+                          <h4 className="text-sm sm:text-base font-semibold text-white truncate">
+                            {table.tableNumber}
+                          </h4>
+                          <p className="text-xs text-zinc-400 mt-0.5 truncate">
+                            {table.area || 'Main Cafe Seating'} ·{' '}
+                            <span className="font-mono text-[#C29B6B]">{table.seats || 4} Seats</span>
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTable(table)}
+                          className="h-9 w-9 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 hover:text-red-300 flex items-center justify-center transition-colors shrink-0"
+                          title={`Delete ${fullLabel}`}
+                          aria-label={`Delete ${fullLabel}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-col items-center justify-center py-1 gap-2">
+                        <TableQrPreview table={table} />
+                        <span className="text-[11px] font-mono text-zinc-400 text-center truncate max-w-full px-2">
+                          {fullLabel}
+                        </span>
+                      </div>
+
+                      <div className="pt-3 border-t border-white/10 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadQr(table)}
+                          className="flex-1 min-h-[38px] px-3 py-2 rounded-lg bg-[#C29B6B] hover:bg-[#b08856] text-black font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download QR</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyTableLink(table)}
+                          className="min-h-[38px] px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                          title="Copy table order URL"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy Link</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* 5. GUEST MESSAGES / INQUIRIES TAB                         */}
         {/* ========================================================= */}
         {activeTab === 'inquiries' && (
           <div className="space-y-4 max-w-7xl mx-auto">

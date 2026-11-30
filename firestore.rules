@@ -38,7 +38,7 @@ service cloud.firestore {
       return data.orderId is string && data.orderId.size() <= 64 &&
              data.orderType in ['dine-in', 'takeaway', 'delivery'] &&
              data.customerName is string && data.customerName.size() > 0 && data.customerName.size() <= 100 &&
-             data.customerPhone is string && data.customerPhone.size() > 0 && data.customerPhone.size() <= 20 &&
+             (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 20)) &&
              data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
              data.total is number && data.total >= 0 &&
              data.orderStatus in ['received', 'preparing', 'ready', 'completed'];
@@ -136,6 +136,21 @@ service cloud.firestore {
       allow get, list: if true;
       allow create, update: if isValidId(itemId) && isValidMenuItem(incoming());
       allow delete: if isValidId(itemId);
+    }
+
+    function isValidTable(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.tableNumber is string && data.tableNumber.size() > 0 && data.tableNumber.size() <= 60 &&
+             data.isActive is bool &&
+             (!('area' in data) || (data.area is string && data.area.size() <= 100)) &&
+             (!('seats' in data) || (data.seats is number && data.seats >= 1 && data.seats <= 50));
+    }
+
+    // Cafe Dining Tables (Added & Managed by Admin for QR & Checkout)
+    match /tables/{tableId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(tableId) && isValidTable(incoming());
+      allow delete: if isValidId(tableId);
     }
   }
 }
