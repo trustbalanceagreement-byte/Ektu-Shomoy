@@ -327,7 +327,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#0A0B0E] text-[#E5E7EB] font-sans flex flex-col selection:bg-[#C29B6B] selection:text-black pb-16 sm:pb-20">
+      <div className="min-h-screen bg-[#0A0B0E] text-[#E5E7EB] font-sans flex flex-col selection:bg-[#C29B6B] selection:text-black pb-16 sm:pb-20 print:pb-0 print:min-h-0 print:bg-white">
         {/* Fly-to-Cart parabolic food trajectory layer */}
         <FlyToCartOverlay items={flyingItems} onFlightComplete={handleFlightComplete} />
 
