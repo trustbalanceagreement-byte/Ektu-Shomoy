@@ -166,14 +166,13 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onOpenBookTable }) => 
               </div>
 
               <div
-                className={`px-2.5 py-1 rounded-full text-[10px] font-medium uppercase tracking-wider border flex items-center gap-1.5 ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium tracking-wide border whitespace-nowrap shrink-0 ${
                   status.isOpen
-                    ? 'bg-emerald-950/40 text-emerald-400 border-emerald-500/30'
-                    : 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                    ? 'bg-[#C29B6B]/10 text-[#C29B6B] border-[#C29B6B]/30'
+                    : 'bg-zinc-900 text-zinc-400 border-white/10'
                 }`}
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
-                <span>{status.message}</span>
+                <span>{status.isOpen ? 'Open Now' : 'Closed'}</span>
               </div>
             </div>
 

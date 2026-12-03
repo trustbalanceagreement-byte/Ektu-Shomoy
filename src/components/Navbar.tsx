@@ -79,7 +79,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span
                 id="admin-secret-cafe-badge"
                 onClick={handleCafeBadgeClick}
-                className="text-[8px] sm:text-[9px] tracking-widest uppercase font-semibold text-[#C29B6B] bg-[#C29B6B]/10 px-1.5 py-0.5 rounded border border-[#C29B6B]/20 cursor-pointer select-none active:scale-90 hover:bg-[#C29B6B]/20 transition-all"
+                className="self-center text-[8px] sm:text-[9px] tracking-widest uppercase font-semibold text-[#C29B6B] bg-[#C29B6B]/10 px-1.5 py-0.5 rounded border border-[#C29B6B]/20 cursor-pointer select-none active:scale-90 hover:bg-[#C29B6B]/20 transition-all"
                 title="Ektu Shomoy Cafe"
               >
                 Cafe

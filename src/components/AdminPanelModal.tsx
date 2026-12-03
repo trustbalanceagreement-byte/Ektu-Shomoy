@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
-  RefreshCw,
   LogOut,
   ShoppingBag,
   Calendar,
@@ -472,31 +471,6 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
     }, options?.onUndo ? 5000 : 3000);
-  };
-
-  const handleRefresh = async () => {
-    setIsLoading(true);
-    try {
-      const [ord, res, inq, off, menu, tbls] = await Promise.all([
-        fetchAllOrdersForAdmin(),
-        fetchAllReservationsForAdmin(),
-        fetchAllInquiriesForAdmin(),
-        fetchAllOffers(),
-        fetchAllMenuItems(),
-        fetchAllTables(),
-      ]);
-      setOrders(ord || []);
-      setReservations(res || []);
-      setInquiries(inq || []);
-      setOffers(off || []);
-      setRemoteMenuItems(menu || []);
-      setRemoteTables(tbls || []);
-      triggerToast('Data synced with Cloud Firestore');
-    } catch {
-      triggerToast('Could not refresh data');
-    } finally {
-      setIsLoading(false);
-    }
   };
 
   const handleSignOut = async () => {
@@ -1330,17 +1304,6 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isLoading}
-            className="h-9 px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
-            title="Refresh data"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#C29B6B]' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-
           <button
             type="button"
             onClick={handleSignOut}
